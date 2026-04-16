@@ -1,0 +1,6 @@
+{
+  "plugin": [
+    ".opencode/plugins/icpgraph.js",
+    ".opencode/plugins/graphify.js"
+  ]
+}

@@ -1,0 +1,2 @@
+[console_scripts]
+icpgraph = icpgraph.__main__:main

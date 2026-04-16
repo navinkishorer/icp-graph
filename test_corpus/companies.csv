@@ -1,0 +1,5 @@
+company,industry,stage,won,persona,pain,feature_needed
+Acme Corp,Finance,deal_won,true,VP Engineering,System doesn't scale to 10M transactions,Auto-scaling + multi-region
+TechStartup Inc,SaaS,demo,false,CTO,Can't integrate with legacy Oracle,Multi-DB support + connectors
+CloudNative Labs,Enterprise,poc,true,Director Platform,Compliance audit blocking migration,RBAC + SOC2 attestation
+LocalRetail Ltd,Retail,lost,false,Head IT,Training burden too high,Self-service + low-code

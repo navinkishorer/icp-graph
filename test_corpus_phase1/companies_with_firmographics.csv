@@ -1,0 +1,8 @@
+company,industry,company_size,revenue,region,deal_value,churn_date,support_cost,nps_score,pain,feature,deal_stage
+Acme Corp,Finance,Enterprise,$500M,EMEA,$200000,2025-06-30,$15000,8.5,Legacy integration nightmare,Multi-DB connectors,won
+CloudNative Inc,SaaS,Mid-Market,$50M,North America,$150000,2025-12-31,$10000,9.0,Real-time data sync,Fast replication,won
+TechStartup Labs,SaaS,Startup,$5M,APAC,$50000,,,$7,Scaling infrastructure,Cloud-native architecture,lost
+LocalShop Retail,Retail,SMB,$2M,LATAM,$20000,2025-03-15,$8000,4.0,Inventory synchronization,Simple API,lost
+DataBank Solutions,Finance,Enterprise,$1B,EMEA,$300000,2026-03-31,$20000,8.0,Multi-system reporting,Advanced analytics,won
+API-First Startup,SaaS,Startup,$1M,North America,$25000,,,$6,Vendor lock-in concerns,Open standards,lost
+MidMarket Corp,Manufacturing,Mid-Market,$75M,EMEA,$180000,2025-09-15,$12000,7.5,Production planning,Real-time dashboards,won
