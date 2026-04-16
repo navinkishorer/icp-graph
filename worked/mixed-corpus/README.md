@@ -1,6 +1,6 @@
 # Mixed Corpus Benchmark
 
-A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests graphify on different file types in a single run.
+A small mixed-input corpus: Python source files, a markdown paper with arXiv citations, and one image. Tests icpgraph on different file types in a single run.
 
 ## Corpus (5 files)
 
@@ -16,19 +16,29 @@ Note: the original benchmark included `attention_arabic.png` (an Arabic-language
 
 ## How to run
 
+Build a graph from the bundled raw files:
+
 ```bash
-pip install graphifyy
+python - <<'PY'
+from pathlib import Path
+from icpgraph.extract import collect_files, extract
+from icpgraph.build import build_from_json
+from icpgraph.export import to_json
 
-graphify install                        # Claude Code
-graphify install --platform codex       # Codex
-graphify install --platform opencode    # OpenCode
-graphify install --platform claw        # OpenClaw
+root = Path("worked/mixed-corpus/raw")
+paths = collect_files(root)
+result = extract(paths, cache_root=Path("."))
+graph = build_from_json(result, directed=True)
+Path("icp-out").mkdir(exist_ok=True)
+to_json(graph, {}, "worked/mixed-corpus/graph.json")
+PY
 ```
 
-Then open your AI coding assistant in this directory and type:
+Then inspect the graph:
 
-```
-/graphify ./raw
+```bash
+icpgraph benchmark worked/mixed-corpus/graph.json
+icpgraph explain "cluster.py" --graph worked/mixed-corpus/graph.json
 ```
 
 ## What to expect

@@ -1,14 +1,24 @@
 # Changelog
 
-Full release notes with details on each version: [GitHub Releases](https://github.com/safishamsi/graphify/releases)
+Full release notes with details on each version: [GitHub Releases](https://github.com/navinkishorer/icp-graph/releases)
+
+## 0.4.15 (2026-04-16)
+
+- Docs: README rewritten to match the real public graph-first workflow; `score` now documented honestly as operating on an existing `graph.json`
+- Docs: public-facing `SECURITY.md`, `CONTRIBUTING.md`, and `LIVE_TEST_GUIDE.md` rewritten for launch
+- Docs: added `docs/architecture.md`, `docs/benchmarking.md`, `docs/platform-installs.md`, and a cleaned-up manual
+- Chore: removed tracked local OpenCode artifacts and ignored repo-local dev state
+- Chore: removed the `worked/karpathy-repos` benchmark bundle to avoid redistribution-risk ambiguity in the public repo
+- Chore: added GitHub issue templates, PR template, and CI workflow for public contribution hygiene
+- Fix: `gemini_install()` and `gemini_uninstall()` now honor an explicit project directory, keeping tests hermetic and install behavior predictable
 
 ## 0.4.14 (2026-04-15)
 
 - Fix: cross-file call edges now emitted for all languages (Swift, Go, Rust, Java, C#, Kotlin, Scala, Ruby, PHP, and others) — previously only Python had cross-file resolution; unresolved call sites are now saved per file and resolved against a global label map in a post-pass (#348)
 - Fix: PHP extractor now handles `scoped_call_expression` (static method calls like `Helper::format()`) and `class_constant_access_expression` (enum/constant references like `Status::ACTIVE`) — both were silently dropped before (#230, #232)
-- Fix: `--wiki` flag now runs `to_wiki()` as Step 6b in the skill pipeline before the cleanup step — community labels are available and the wiki is written to `graphify-out/wiki/` (#229, #354)
+- Fix: `--wiki` flag now runs `to_wiki()` as Step 6b in the skill pipeline before the cleanup step — community labels are available and the wiki is written to `icp-out/wiki/` (#229, #354)
 - Fix: `graphify install --platform opencode` now also installs the `.opencode/plugins/graphify.js` plugin, matching what `graphify opencode install` does (#356)
-- Fix: `extract()` accepts explicit `cache_root` parameter so subdirectory runs no longer write cache to `<subdir>/graphify-out/cache/` (#350)
+- Fix: `extract()` accepts explicit `cache_root` parameter so subdirectory runs no longer write cache to `<subdir>/icp-out/cache/` (#350)
 - Fix: `os.replace` in cache writer falls back to `shutil.copy2` on `PermissionError` (Windows WinError 5) (#287)
 - Fix: `graphify update` exits with code 1 on rebuild failure instead of silently returning (#287)
 - Fix: `CLAUDE.md`, Cursor, and Antigravity templates now use `graphify update .` instead of hardcoded `python3 -c` invocation (#287)
@@ -111,7 +121,7 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 - Add: drop `.mp4`, `.mp3`, `.wav`, `.mov`, `.webm`, `.m4a`, `.ogg`, `.mkv`, `.avi`, `.m4v` files into any corpus and graphify transcribes them locally with faster-whisper before extraction
 - Add: YouTube and URL download via yt-dlp — `/graphify add https://youtube.com/...` downloads audio-only and feeds it through the same Whisper pipeline
 - Add: domain-aware Whisper prompts — the coding agent reads god nodes from the corpus and writes a one-sentence domain hint for Whisper itself, no separate API call
-- Add: `graphify-out/transcripts/` cache — transcripts cached by filename; YouTube URLs cached by hash so re-runs skip already-transcribed files
+- Add: `icp-out/transcripts/` cache — transcripts cached by filename; YouTube URLs cached by hash so re-runs skip already-transcribed files
 - Requires: `pip install 'graphifyy[video]'` for faster-whisper and yt-dlp
 
 ## 0.3.29 (2026-04-10)
@@ -119,7 +129,7 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 - Add: video and audio corpus support — drop `.mp4`, `.mp3`, `.wav`, `.mov`, `.webm`, `.m4a`, `.ogg`, `.mkv`, `.avi`, `.m4v` files into any corpus and graphify transcribes them with faster-whisper before extraction
 - Add: YouTube and URL video download — pass a YouTube link (or any video URL) to `/graphify add <url>` and yt-dlp downloads audio-only, which is then transcribed and added to the corpus automatically
 - Add: domain-aware Whisper prompts — god nodes from non-video files are used to build a one-sentence domain hint for Whisper via a cheap Haiku call, improving transcript accuracy on technical content
-- Add: `graphify-out/transcripts/` cache — transcripts are cached by filename so re-runs skip already-transcribed files; URLs cached by hash
+- Add: `icp-out/transcripts/` cache — transcripts are cached by filename so re-runs skip already-transcribed files; URLs cached by hash
 - Requires: `pip install 'graphifyy[video]'` for faster-whisper + yt-dlp
 
 ## 0.3.28 (2026-04-10)
@@ -231,7 +241,7 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 - Fix: Go AST method receivers and type declarations now use package directory scope, eliminating disconnected duplicate type nodes across files in the same package (#85)
 - Fix: PDFs inside Xcode asset catalogs (`.imageset`, `.xcassets`) are no longer misclassified as academic papers (#52)
 - Fix: `_resolve_cross_file_imports` is now guarded with `if py_paths` and wrapped in try/except so a Python parser crash can't abort extraction for non-Python files (#52)
-- Fix: Skill intermediate files (`.graphify_*.json`) now live in `graphify-out/` instead of project root, preventing git pollution (#81)
+- Fix: Skill intermediate files (`.graphify_*.json`) now live in `icp-out/` instead of project root, preventing git pollution (#81)
 
 ## 0.3.12 (2026-04-07)
 
@@ -263,7 +273,7 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 ## 0.3.7 (2026-04-07)
 
 - Add: Objective-C support (`.m`, `.mm`) — `@interface`, `@implementation`, `@protocol`, method declarations, `#import` directives, message-expression call edges
-- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `graphify-out/obsidian`
+- Add: `--obsidian-dir <path>` flag — write Obsidian vault to a custom directory instead of `icp-out/obsidian`
 - Fix: semantic cache was only saving 4/17 files — relative paths from subagents now resolved against corpus root before existence check
 - Fix: 75 validation warnings per run for `file_type: "rationale"` — added `"rationale"` to `VALID_FILE_TYPES`
 - Test: 6 Objective-C tests; `.m`/`.mm` added to `test_collect_files_from_dir` supported set (360 total)
@@ -291,8 +301,8 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 ## 0.1.8 (2026-04-05)
 
-- Fix: follow-up questions now check for wiki first (graphify-out/wiki/index.md) before falling back to graph.json
-- Fix: --update now auto-regenerates wiki if graphify-out/wiki/ exists
+- Fix: follow-up questions now check for wiki first (icp-out/wiki/index.md) before falling back to graph.json
+- Fix: --update now auto-regenerates wiki if icp-out/wiki/ exists
 - Fix: community articles show truncation notice ("... and N more nodes") when > 25 nodes
 - UX: pipeline completion message now lists all available flags and commands so users know what graphify can do
 
@@ -354,7 +364,7 @@ Initial release.
 - Leiden community detection via graspologic with oversized community splitting
 - SHA256 semantic cache - warm re-runs skip unchanged files
 - MCP stdio server - `query_graph`, `get_node`, `get_neighbors`, `shortest_path`, `god_nodes`
-- Memory feedback loop - Q&A results saved to `graphify-out/memory/`, extracted on `--update`
+- Memory feedback loop - Q&A results saved to `icp-out/memory/`, extracted on `--update`
 - Obsidian vault export with wikilinks, community tags, Canvas layout
 - Security module - URL validation, safe fetch with size cap, path guards, label sanitisation
 - `graphify install` CLI - copies skill to `~/.claude/skills/` and registers in `CLAUDE.md`

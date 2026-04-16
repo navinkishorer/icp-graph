@@ -1,268 +1,232 @@
-# icpgraph 📊
+# icpgraph
 
-**Turn your customer data into an ICP scoring engine.**
+[![CI](https://github.com/navinkishorer/icp-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/navinkishorer/icp-graph/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-icpgraph analyzes CRM exports, customer transcripts, sales surveys, product documentation, and codebase patterns to build an interactive knowledge graph that scores companies and segments by fit with your ideal customer profile (ICP).
+`icpgraph` is a graph-first ICP scoring toolkit for customer evidence and codebase context.
 
-## Why icpgraph?
+Today, the stable public workflow is:
 
-- **Unified analysis**: Combine structured data (CRM, CSVs) with unstructured content (transcripts, docs)
-- **Automatic ICP extraction**: Identify personas, pain points, use cases, and buying signals without manual tagging
-- **Interactive exploration**: Visual graph and natural language queries to understand your customer base
-- **Integration-ready**: Export to Neo4j, Obsidian, or Claude Code for downstream workflows
+1. build or update a graph under `icp-out/graph.json`
+2. use the CLI to score companies, inspect segments, query the graph, and export results
 
-## Quick Start
+It is designed for founders, GTM teams, and developer-tooling teams who want a transparent, inspectable scoring layer instead of a black-box spreadsheet or prompt.
 
-### 1. Install
+## Why it matters
+
+- It gives you a structured graph of companies, pains, features, triggers, objections, and segments.
+- It makes scoring auditable. You can inspect the signals behind a score instead of trusting a hidden model.
+- It supports graph-based exploration after extraction: ranking, segment views, path tracing, explanation, and report generation.
+- It works locally and keeps sensitive customer context on your machine unless you explicitly fetch remote content with `ingest`.
+
+## What icpgraph does now
+
+Publicly shipped and usable today:
+
+- deterministic extraction for CRM-style CSVs
+- deterministic extraction for survey JSON, customer transcripts, and customer-style markdown notes
+- code graph extraction for supported languages using tree-sitter
+- graph build and export through the Python modules
+- CLI tools for scoring, segment analysis, querying, path finding, explanation, watch/update, and benchmark reporting
+- local MCP server over stdio for graph-powered assistant workflows
+
+## What it does not do yet
+
+- It does **not** currently provide a single public CLI command that takes a raw corpus path and performs the full end-to-end build pipeline in one step.
+- The `score` CLI command reads an existing `graph.json`; it does not build one from raw files.
+- Transcript and markdown extraction are intentionally conservative and heuristic-based.
+- Some richer workflows described in older internal skill docs are not yet packaged as a polished public CLI flow.
+
+## Install
+
+Standard install:
 
 ```bash
 pip install .
 ```
 
-### 2. Analyze your data
+With all optional extras:
 
-```bash
-# Scan a directory for CRM exports, documents, and code
-icpgraph score ~/my-customer-data
-
-# Or analyze a specific file
-icpgraph score customers.csv
-```
-
-### 3. Explore results
-
-Results are saved to `icp-out/`:
-
-```
-icp-out/
-├── graph.json                  # Full knowledge graph
-├── graph.html                  # Interactive visualization
-├── ICP_REPORT.md               # Company & segment analysis
-├── .icpgraph_scores.json       # Cached scores
-└── wiki/                       # Navigable knowledge articles
-```
-
-Open `graph.html` in your browser to explore the graph visually. Read `ICP_REPORT.md` for scores and insights.
-
-## Common Use Cases
-
-### 📋 Score new customers
-```bash
-icpgraph score --graph icp-out/graph.json < new_customer.txt
-```
-
-### 🎯 Find similar companies
-```bash
-icpgraph path "Acme Corp" "BigCorp Inc" --graph icp-out/graph.json
-```
-
-### 💡 Ask questions
-```bash
-icpgraph query "Which segment has the strongest product-market fit?" --graph icp-out/graph.json
-```
-
-### 🔍 Understand a segment
-```bash
-icpgraph explain "Mid-market SaaS" --graph icp-out/graph.json
-```
-
-## CLI Commands
-
-| Command | Purpose |
-|---------|---------|
-| `icpgraph score <path>` | Build ICP graph from data files |
-| `icpgraph segment` | View segment analysis |
-| `icpgraph query "..."` | Ask natural language questions about your ICP |
-| `icpgraph path A B` | Find relationship path between entities |
-| `icpgraph explain X` | Get detailed info about a segment or company |
-| `icpgraph watch <path>` | Watch directory for changes and auto-rebuild |
-
-## How It Works
-
-### 1. **Detect** 📂
-Finds and classifies your input files:
-- CRM exports (CSV, XLSX)
-- Customer transcripts (TXT, MD)
-- Sales documents (PDF, DOCX)
-- Product code (Python, JS, Go, Rust, Java, etc.)
-
-### 2. **Extract** 🔍
-Pulls structured data and semantic information:
-- **Deterministic**: AST parsing for code, CSV headers/data
-- **Semantic**: LLM-powered extraction of personas, pain points, features, competitors
-
-### 3. **Build** 🔗
-Creates a knowledge graph linking:
-- `Company` → `Persona` (who buys?)
-- `Persona` → `PainPoint` (what problems?)
-- `PainPoint` → `Feature` (what solves it?)
-- `Company` → `Segment` (market fit)
-
-### 4. **Score** ⭐
-Ranks companies and segments by ICP alignment using:
-- Evidence count (how many mentions)
-- Weight (how important)
-- Community detection (which segments cluster together)
-
-### 5. **Export** 📤
-Generate outputs for downstream use:
-- `graph.json` - Full networkx MultiDiGraph
-- `graph.html` - Interactive D3.js visualization
-- `ICP_REPORT.md` - Human-readable analysis
-- Neo4j Cypher scripts for database import
-- Obsidian wiki for knowledge browsing
-
-## ICP Model
-
-The graph supports 12 core ICP node types:
-
-| Type | Meaning |
-|------|---------|
-| `Company` | Prospect or customer |
-| `Segment` | Market segment (e.g., "Mid-market SaaS") |
-| `Persona` | Buyer role (e.g., "VP of Engineering") |
-| `PainPoint` | Customer problem |
-| `UseCase` | How your product helps |
-| `Feature` | Product capability |
-| `Integration` | API/tool your users need |
-| `Competitor` | Alternative solution |
-| `BuyingSignal` | Indicator of purchase intent |
-| `Objection` | Customer hesitation |
-| `Trigger` | Event that enables sale |
-| `Industry` | Vertical or sector |
-
-Each node tracks:
-- **`icp_weight`**: How important to your ICP (0-1)
-- **`evidence_count`**: How many data sources mention it
-
-## Use with Claude Code
-
-icpgraph is available as a Claude Code skill:
-
-```
-/icp score ~/customer-data
-/icp query "What's our strongest segment?"
-```
-
-This integrates graph querying into your Claude Code workflow.
-
-## MCP Server (Model Context Protocol)
-
-Run icpgraph as an MCP server for Claude or other AI tools:
-
-```bash
-python -m icpgraph.serve icp-out/graph.json
-```
-
-Exposes:
-- **`score_company`** - Score a new company against your ICP
-- **`segment_heatmap`** - View segment-by-feature alignment matrix
-- Graph navigation tools (node search, path finding, etc.)
-
-## Supported File Types
-
-### Structured Data
-- **CSV/Excel**: CRM exports, customer lists, survey responses
-- **Code**: Python, JavaScript, TypeScript, Go, Rust, Java, C/C++, Ruby, PHP, Kotlin, Scala, Swift, Lua, Zig, PowerShell, Elixir, Objective-C, Julia, Verilog
-
-### Unstructured Data
-- **Text**: Markdown, plain text transcripts, emails
-- **Documents**: PDF, Word (.docx), PowerPoint (.pptx)
-- **Audio**: MP3, WAV, M4A (auto-transcribed with Whisper)
-- **Web**: Twitter/X, arXiv papers, generic webpages, YouTube
-
-## Installation Options
-
-### Standard Install
-```bash
-pip install .
-```
-
-### With Video Support (Whisper transcription)
-```bash
-pip install ".[video]"
-```
-
-### With Neo4j Export
-```bash
-pip install ".[neo4j]"
-```
-
-### With All Features
 ```bash
 pip install ".[all]"
 ```
 
-## Development
+Useful extras:
 
-### Running Tests
+- `.[mcp]` for the MCP server
+- `.[watch]` for filesystem watching
+- `.[neo4j]` for Neo4j export
+- `.[video]` for audio/video transcription
 
-```bash
-# Test core ICP functionality
-python -m pytest tests/test_icp_*.py -v
+## Quick start
 
-# Test specific workflow
-python -m pytest tests/test_extract.py tests/test_score.py -v
+### 1. Build a graph from a local corpus with the Python API
 
-# Test extraction for a specific language
-python -m pytest tests/test_languages.py -k "python" -v
+If you have a folder of supported files, you can build a graph like this today:
+
+```python
+from pathlib import Path
+
+from icpgraph.extract import collect_files, extract
+from icpgraph.build import build_from_json
+from icpgraph.export import to_json
+
+root = Path("my_customer_data")
+paths = collect_files(root)
+result = extract(paths, cache_root=Path("."))
+graph = build_from_json(result, directed=True)
+to_json(graph, {}, "icp-out/graph.json")
 ```
 
-### Watch Mode (Auto-rebuild on file change)
+If you already have `icp-out/graph.json`, skip straight to the CLI below.
+
+### 2. Score companies from an existing graph
 
 ```bash
-icpgraph watch ~/my-customer-data --debounce 2.0
+icpgraph score icp-out/graph.json
 ```
 
-Useful during development—automatically rebuilds the graph when source files change.
+Example output:
 
-### Check Installation
+```text
+Rank  Company               ICP   Pain  Feat  Ctx   Cov   Deal
+1     Atlas Bank            0.83  0.51  1.00  1.00  1.00  won
+2     Northstar Health      0.83  0.51  1.00  1.00  1.00  won
+3     Velocity Commerce     0.66  0.34  0.80  1.00  0.67  won
+4     TinyTeam Ops          0.33  0.17  0.30  0.65  0.33  lost
+```
+
+### 3. Inspect segment performance
 
 ```bash
-icpgraph --version
-icpgraph validate ~/my-customer-data
+icpgraph segment icp-out/graph.json
 ```
 
-## Troubleshooting
+### 4. Query and explain graph structure
 
-### "Module not found" error
-Make sure you've installed icpgraph:
 ```bash
-pip install -e .
+icpgraph query "Which segment has the strongest product-market fit?" --graph icp-out/graph.json
+icpgraph explain "Mid-market SaaS" --graph icp-out/graph.json
+icpgraph path "Atlas Bank" "RBAC + audit trails" --graph icp-out/graph.json
 ```
 
-### Large corpus slow to process
-- Use `--skip-semantic` to skip LLM extraction and only parse deterministic data
-- Split data into smaller directories and process separately
-- Check available RAM—large graphs require memory
+### 5. Keep code graphs fresh
 
-### Graph not updating
-Use `icpgraph watch` to auto-detect changes, or manually rebuild:
 ```bash
-rm -rf icp-out/cache
-icpgraph score .
+icpgraph update .
+icpgraph watch .
 ```
 
-## Project Status
+## CLI commands
 
-✅ **Migration complete**: Fully migrated from `graphify` to `icpgraph`. All core features working.
+The public CLI currently supports:
+
+| Command | Purpose |
+| --- | --- |
+| `icpgraph score [path]` | Score companies from `icp-out/graph.json` or another graph JSON file |
+| `icpgraph segment [path]` | Print segment-level scoring summaries from a graph JSON file |
+| `icpgraph query "..."` | Traverse the graph and render a text answer from a bounded subgraph |
+| `icpgraph path "A" "B"` | Find a shortest path between two nodes |
+| `icpgraph explain "X"` | Explain a node and its neighbors |
+| `icpgraph add <url>` | Ingest a remote URL into a local corpus folder |
+| `icpgraph update <path>` | Re-extract code files and refresh the local graph |
+| `icpgraph watch <path>` | Watch a path and rebuild on code changes |
+| `icpgraph cluster-only <path>` | Re-cluster an existing graph and regenerate reports |
+| `icpgraph benchmark [graph.json]` | Measure graph-query token savings versus naive full-context reads |
+| `python -m icpgraph.serve icp-out/graph.json` | Run the MCP server over stdio |
+
+## Supported inputs
+
+### Structured customer data
+
+- CRM-style CSV files
+- survey JSON files
+- customer lists and firmographic exports
+
+### Text evidence
+
+- customer transcripts in `.txt`
+- customer-style notes in `.md`, `.rst`, and `.txt`
+- PDFs, Office documents, and optional richer ingestion paths through helper modules
+
+### Code
+
+- Python
+- JavaScript / TypeScript
+- Go
+- Rust
+- Java
+- C / C++
+- Ruby
+- PHP
+- Kotlin
+- Scala
+- Swift
+- Lua
+- Zig
+- PowerShell
+- Elixir
+- Objective-C
+- Julia
+- Verilog
+
+## Example output artifacts
+
+Common outputs under `icp-out/`:
+
+```text
+icp-out/
+├── graph.json
+├── graph.html
+├── GRAPH_REPORT.md
+├── ICP_REPORT.md
+├── cache/
+└── wiki/
+```
+
+Typical use:
+
+- `graph.json` for downstream tools and CLI commands
+- `graph.html` for visual inspection
+- `ICP_REPORT.md` for company and segment summaries
+- `wiki/` for navigable graph-backed notes
+
+## Current limitations
+
+- The public CLI is graph-first, not corpus-first. The graph build step exists in the library, but not yet as a single polished public command.
+- Some older docs still refer to assistant-skill workflows that are broader than the current public CLI.
+- Text extraction from transcripts and markdown is heuristic-based and conservative by design.
+- Optional extras like transcription, Neo4j export, and office-file support require extra dependencies.
+
+## Roadmap
+
+Near-term roadmap:
+
+- add a first-class `build` CLI command for raw corpora
+- improve public docs around corpus-to-graph workflows
+- strengthen transcript/doc extraction with clearer confidence signals
+- publish benchmark methodology with cleaner public-safe datasets
+- add CI, release automation, and issue templates for public contributors
+
+## Docs
+
+- [Architecture](docs/architecture.md)
+- [Benchmarking](docs/benchmarking.md)
+- [Platform installs](docs/platform-installs.md)
+- [Manual](docs/manual.md)
+- [Live test guide](LIVE_TEST_GUIDE.md)
+
+## Security
+
+`icpgraph` is designed as a local tool. It does not expose a network listener during normal graph analysis, and it does not execute source files during extraction.
+
+For vulnerability disclosure, see [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Found a bug or have a feature idea? Open an issue or submit a PR. 
-
-For security issues, please report privately to the maintainers.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding standards, and release hygiene.
 
 ## License
 
-See LICENSE file.
-
----
-
-**Questions?** Check the inline help:
-```bash
-icpgraph --help
-icpgraph score --help
-```
-
-Or explore the interactive graph visualization in `icp-out/graph.html` after your first run.
+MIT. See [LICENSE](LICENSE).

@@ -46,7 +46,6 @@ htmlcov/
 
 # Output directories
 icp-out/
-graphify-out/
 cache/
 
 # Temporary files
@@ -62,3 +61,7 @@ Thumbs.db
 *.log
 .env
 .env.local
+opencode.json
+.opencode/
+reports/
+internal/

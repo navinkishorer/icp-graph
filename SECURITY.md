@@ -1,53 +1,70 @@
 # Security Policy
 
-## Supported Versions
+`icpgraph` is intended to run locally against files you control. The project does not expose a network service in its normal workflow, and it does not execute source code during extraction.
+
+## Supported versions
+
+Security fixes are applied to the latest release on `main`.
 
 | Version | Supported |
-|---------|-----------|
-| 0.3.x   | Yes       |
-| < 0.3   | No        |
+| --- | --- |
+| Latest release | Yes |
+| Older releases | Best effort only |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Do not open a public GitHub issue for security vulnerabilities.**
+Do not open a public GitHub issue for a security report.
 
-Report security issues via GitHub's private vulnerability reporting, or email the maintainer directly. Please include:
+Use one of these channels instead:
 
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
+1. GitHub private vulnerability reporting, if enabled for the repository.
+2. Direct email to the maintainer listed in the repository metadata.
 
-We will acknowledge receipt within 48 hours and aim to release a fix within 7 days for critical issues.
+Please include:
 
-## Security Model
+- A clear description of the issue
+- A minimal reproduction
+- Expected impact
+- Any proposed mitigation, if you have one
 
-graphify is a **local development tool**. It runs as a Claude Code skill and optionally as a local MCP stdio server. It makes no network calls during graph analysis - only during `ingest` (explicit URL fetch by the user).
+Target response times:
 
-### Threat Surface
+- Acknowledgement within 2 business days
+- Initial triage within 5 business days
+- Critical fix or mitigation plan as quickly as practical
 
-| Vector | Mitigation |
-|--------|-----------|
-| SSRF via URL fetch | `security.validate_url()` allows only `http` and `https` schemes, blocks private/loopback/link-local IPs, and blocks cloud metadata endpoints. Redirect targets are re-validated. All fetch paths including tweet oEmbed go through `safe_fetch()`. |
-| Oversized downloads | `safe_fetch()` streams responses and aborts at 50 MB. `safe_fetch_text()` aborts at 10 MB. |
-| Non-2xx HTTP responses | `safe_fetch()` raises `HTTPError` on non-2xx status codes - error pages are not silently treated as content. |
-| Path traversal in MCP server | `security.validate_graph_path()` resolves paths and requires them to be inside `graphify-out/`. Also requires the `graphify-out/` directory to exist. |
-| XSS in graph HTML output | `security.sanitize_label()` strips control characters, caps at 256 chars, and HTML-escapes all node labels and edge titles before pyvis embeds them. |
-| Prompt injection via node labels | `sanitize_label()` also applied to MCP text output - node labels from user-controlled source files cannot break the text format returned to agents. |
-| YAML frontmatter injection | `_yaml_str()` escapes backslashes, double quotes, and newlines before embedding user-controlled strings (webpage titles, query questions) in YAML frontmatter. |
-| Encoding crashes on source files | All tree-sitter byte slices decoded with `errors="replace"` - non-UTF-8 source files degrade gracefully instead of crashing extraction. |
-| Symlink traversal | `os.walk(..., followlinks=False)` is explicit throughout `detect.py`. |
-| Corrupted graph.json | `_load_graph()` in `serve.py` wraps `json.JSONDecodeError` and prints a clear recovery message instead of crashing. |
+## Security boundaries
 
-### What graphify does NOT do
+The project is designed around a few explicit constraints:
 
-- Does not run a network listener (MCP server communicates over stdio only)
-- Does not execute code from source files (tree-sitter parses ASTs - no eval/exec)
-- Does not use `shell=True` in any subprocess call
-- Does not store credentials or API keys
+- Graph analysis is local-first.
+- The MCP interface runs over stdio, not a public network socket.
+- Source files are parsed; they are not executed.
+- Optional remote fetching is user-initiated, not background behavior.
 
-### Optional network calls
+## Current protections
 
-- `ingest` subcommand: fetches URLs explicitly provided by the user
-- PDF extraction: reads local files only (pypdf does not make network calls)
-- watch mode: local filesystem events only (watchdog does not make network calls)
+| Area | Current behavior |
+| --- | --- |
+| Remote fetch safety | URL validation restricts scheme and rejects private, loopback, link-local, and metadata targets before fetching |
+| Oversized downloads | Fetch helpers stream responses and stop at configured size limits |
+| HTTP failures | Non-2xx responses raise errors instead of being treated as content |
+| Graph path safety | Graph-loading paths are resolved and constrained to expected output locations |
+| HTML output | User-controlled labels are sanitized and escaped before HTML export |
+| MCP text output | Labels are sanitized before text responses are returned to clients |
+| Malformed text input | File decoding uses replacement mode so bad encodings degrade instead of crashing extraction |
+| Filesystem walking | Directory traversal does not follow symlinks by default |
+| Corrupted graph files | JSON load failures surface a readable recovery message |
+
+## What `icpgraph` does not do
+
+- It does not open a long-lived HTTP server for normal usage.
+- It does not execute code discovered in a repository.
+- It does not require storing cloud credentials to build or score a local graph.
+- It does not silently fetch remote data during normal local extraction.
+
+## Operational guidance
+
+- Treat imported customer data as sensitive and keep it out of git.
+- Review any generated `graph.json` before sharing it externally.
+- Use synthetic datasets for demos, benchmarks, and screenshots unless you have explicit redistribution rights.

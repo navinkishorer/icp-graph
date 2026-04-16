@@ -81,8 +81,8 @@ def test_classify_attention_paper():
 
 
 def test_icpgraphignore_excludes_file(tmp_path):
-    """Files matching .graphifyignore patterns are excluded from detect()."""
-    (tmp_path / ".graphifyignore").write_text("vendor/\n*.generated.py\n")
+    """Files matching .icpgraphignore patterns are excluded from detect()."""
+    (tmp_path / ".icpgraphignore").write_text("vendor/\n*.generated.py\n")
     vendor = tmp_path / "vendor"
     vendor.mkdir()
     (vendor / "lib.py").write_text("x = 1")
@@ -94,19 +94,19 @@ def test_icpgraphignore_excludes_file(tmp_path):
     assert any("main.py" in f for f in file_list)
     assert not any("vendor" in f for f in file_list)
     assert not any("generated" in f for f in file_list)
-    assert result["graphifyignore_patterns"] == 2
+    assert result["icpgraphignore_patterns"] == 2
 
 
 def test_icpgraphignore_missing_is_fine(tmp_path):
-    """No .graphifyignore is not an error."""
+    """No .icpgraphignore is not an error."""
     (tmp_path / "main.py").write_text("x = 1")
     result = detect(tmp_path)
-    assert result["graphifyignore_patterns"] == 0
+    assert result["icpgraphignore_patterns"] == 0
 
 
 def test_icpgraphignore_comments_ignored(tmp_path):
-    """Comment lines in .graphifyignore are not treated as patterns."""
-    (tmp_path / ".graphifyignore").write_text("# this is a comment\n\nmain.py\n")
+    """Comment lines in .icpgraphignore are not treated as patterns."""
+    (tmp_path / ".icpgraphignore").write_text("# this is a comment\n\nmain.py\n")
     (tmp_path / "main.py").write_text("x = 1")
     (tmp_path / "other.py").write_text("x = 2")
     result = detect(tmp_path)
@@ -139,8 +139,8 @@ def test_detect_follows_symlinked_file(tmp_path):
 
 
 def test_icpgraphignore_discovered_from_parent(tmp_path):
-    """A .graphifyignore in a parent directory applies to subdirectory scans."""
-    (tmp_path / ".graphifyignore").write_text("vendor/\n")
+    """A .icpgraphignore in a parent directory applies to subdirectory scans."""
+    (tmp_path / ".icpgraphignore").write_text("vendor/\n")
     sub = tmp_path / "packages" / "mylib"
     sub.mkdir(parents=True)
     (sub / "main.py").write_text("x = 1")
@@ -152,12 +152,12 @@ def test_icpgraphignore_discovered_from_parent(tmp_path):
     code_files = result["files"]["code"]
     assert any("main.py" in f for f in code_files)
     assert not any("vendor" in f for f in code_files)
-    assert result["graphifyignore_patterns"] >= 1
+    assert result["icpgraphignore_patterns"] >= 1
 
 
 def test_icpgraphignore_stops_at_git_boundary(tmp_path):
     """Upward search stops at the git repo root (.git directory)."""
-    (tmp_path / ".graphifyignore").write_text("main.py\n")
+    (tmp_path / ".icpgraphignore").write_text("main.py\n")
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / ".git").mkdir()
@@ -168,15 +168,15 @@ def test_icpgraphignore_stops_at_git_boundary(tmp_path):
     result = detect(sub)
     code_files = result["files"]["code"]
     assert any("main.py" in f for f in code_files)
-    assert result["graphifyignore_patterns"] == 0
+    assert result["icpgraphignore_patterns"] == 0
 
 
 def test_icpgraphignore_at_git_root_is_included(tmp_path):
-    """A .graphifyignore at the git repo root is included when scanning a subdir."""
+    """A .icpgraphignore at the git repo root is included when scanning a subdir."""
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / ".git").mkdir()
-    (repo / ".graphifyignore").write_text("vendor/\n")
+    (repo / ".icpgraphignore").write_text("vendor/\n")
     sub = repo / "packages" / "mylib"
     sub.mkdir(parents=True)
     (sub / "main.py").write_text("x = 1")
@@ -188,7 +188,7 @@ def test_icpgraphignore_at_git_root_is_included(tmp_path):
     code_files = result["files"]["code"]
     assert any("main.py" in f for f in code_files)
     assert not any("vendor" in f for f in code_files)
-    assert result["graphifyignore_patterns"] == 1
+    assert result["icpgraphignore_patterns"] == 1
 
 
 def test_detect_handles_circular_symlinks(tmp_path):

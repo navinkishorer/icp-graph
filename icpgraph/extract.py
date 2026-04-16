@@ -327,6 +327,397 @@ def parse_crm_csv(path: Path) -> dict:
     }
 
 
+def _make_source_node(path: Path, *, source_kind: str, source_location: str | None = None) -> dict:
+    node_id = _make_id(source_kind, path.parent.name, path.name)
+    payload = {
+        "id": node_id,
+        "label": path.name,
+        "file_type": "document",
+        "source_file": str(path),
+        "source_kind": source_kind,
+    }
+    if source_location:
+        payload["source_location"] = source_location
+    return payload
+
+
+def _survey_or_document_node_weight(node_type: str) -> float:
+    return {
+        "PainPoint": 0.75,
+        "Feature": 0.7,
+        "Trigger": 0.6,
+        "Objection": 0.55,
+        "RegulatoryRequirement": 0.8,
+        "Integration": 0.45,
+        "BuyingSignal": 0.55,
+        "Company": 0.6,
+    }.get(node_type, 0.5)
+
+
+def _clean_customer_line(text: str) -> str:
+    line = text.strip()
+    line = line.lstrip("-* ").strip()
+    line = re.sub(r"^(customer|prospect|rep|interviewer|speaker)\s*:\s*", "", line, flags=re.IGNORECASE)
+    line = re.sub(r"\s+", " ", line)
+    return line.strip(" .")
+
+
+def _line_value(line: str, *prefixes: str) -> str | None:
+    lowered = line.lower()
+    for prefix in prefixes:
+        if lowered.startswith(prefix):
+            return line.split(":", 1)[1].strip() if ":" in line else line
+    return None
+
+
+def _extract_company_name_from_text(line: str) -> str | None:
+    line = line.strip().lstrip("-* ").strip()
+    match = re.match(r"^(prospect|company|account)\s*:\s*(.+)$", line, re.IGNORECASE)
+    if not match:
+        return None
+    candidate = match.group(2).strip()
+    words = [word for word in re.split(r"\s+", candidate) if word]
+    if not words or len(words) > 5:
+        return None
+    disallowed = {"the", "that", "this", "our", "we", "mentioned", "said", "says", "need", "wants"}
+    if any(word.lower() in disallowed for word in words):
+        return None
+    capitalized_ratio = sum(1 for word in words if word[:1].isupper() or word.isupper()) / len(words)
+    if capitalized_ratio < 0.6:
+        return None
+    return candidate
+
+
+def _extract_integrations_from_text(text: str) -> list[str]:
+    integrations = []
+    known_names = (
+        "Snowflake",
+        "Salesforce",
+        "Epic",
+        "NetSuite",
+        "Okta",
+        "Kafka",
+        "Google Sheets",
+        "Stripe",
+        "ServiceNow",
+    )
+    for name in known_names:
+        if name.lower() in text.lower():
+            integrations.append(name)
+    return integrations
+
+
+def _looks_like_customer_text_document(path: Path) -> bool:
+    sample = ""
+    try:
+        sample = path.read_text(encoding="utf-8", errors="ignore")[:3000]
+    except Exception:
+        return False
+    lowered = sample.lower()
+    cues = (
+        "prospect:",
+        "company:",
+        "account:",
+        "required standards:",
+        "blocking concern:",
+        "desired capability:",
+        "competitive context:",
+        "economic buyer",
+        "technical evaluator",
+        "legal review",
+        "compliance committee",
+    )
+    return any(cue in lowered for cue in cues)
+
+
+def _extract_text_signals(text: str) -> list[tuple[str, str, str]]:
+    observations: list[tuple[str, str, str]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def _add(node_type: str, label: str, relation: str) -> None:
+        normalized = _clean_customer_line(label)
+        if not normalized:
+            return
+        item = (node_type, normalized[:140], relation)
+        if item not in seen:
+            seen.add(item)
+            observations.append(item)
+
+    for raw_line in text.splitlines():
+        line = _clean_customer_line(raw_line)
+        if not line:
+            continue
+
+        req_value = _line_value(line, "required standards", "compliance", "regulatory")
+        if req_value:
+            from .detect import detect_regulatory_requirements
+            for requirement in detect_regulatory_requirements(req_value):
+                _add("RegulatoryRequirement", requirement, "requires_compliance")
+
+        pain_value = _line_value(line, "blocking concern", "pain", "problem", "challenge")
+        if pain_value:
+            _add("PainPoint", pain_value, "has_pain_point")
+
+        feature_value = _line_value(line, "desired capability", "feature", "required capability")
+        if feature_value:
+            _add("Feature", feature_value, "requires_feature")
+
+        lowered = line.lower()
+        if any(token in lowered for token in ("budget planning", "annual planning", "planning cycle", "board meeting", "audit deadline", "compliance deadline", "holiday launch", "fundraising diligence", "quarterly review", "security review")):
+            _add("Trigger", line, "triggers_evaluation")
+
+        if any(token in lowered for token in ("vendor lock-in", "training burden", "price sensitivity", "migration risk", "change management", "implementation risk", "procurement drag")):
+            _add("Objection", line, "blocks_adoption")
+
+        if any(token in lowered for token in ("fail", "failing", "brittle", "latency", "manual", "gaps", "gap", "complexity", "cannot", "can't", "burden", "fragmented", "slow", "blocking")):
+            _add("PainPoint", line, "has_pain_point")
+
+        feature_hints = (
+            "audit trail",
+            "audit trails",
+            "role-based access",
+            "fine-grained access control",
+            "access control",
+            "pipeline",
+            "event stream",
+            "analytics",
+            "auto-scaling",
+            "autoscaling",
+            "connector",
+            "connectors",
+            "replication",
+            "saml",
+            "scim",
+            "dashboard",
+        )
+        if any(token in lowered for token in feature_hints):
+            _add("Feature", line, "requires_feature")
+
+        for integration_name in _extract_integrations_from_text(line):
+            _add("Integration", integration_name, "part_of_integration")
+
+    return observations
+
+
+def parse_survey_json(path: Path) -> dict:
+    """Parse survey JSON into document evidence plus ICP buying signals."""
+    source_file = str(path)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8", errors="ignore"))
+    except Exception as exc:
+        return {"nodes": [], "edges": [], "input_tokens": 0, "output_tokens": 0, "error": str(exc)}
+
+    responses: list[dict]
+    if isinstance(payload, dict) and isinstance(payload.get("responses"), list):
+        responses = [item for item in payload["responses"] if isinstance(item, dict)]
+    elif isinstance(payload, list):
+        responses = [item for item in payload if isinstance(item, dict)]
+    elif isinstance(payload, dict):
+        responses = [payload]
+    else:
+        responses = []
+
+    if not responses:
+        return {"nodes": [], "edges": [], "input_tokens": 0, "output_tokens": 0}
+
+    nodes_by_id: dict[str, dict] = {}
+    edges: list[dict] = []
+
+    def _upsert_node(node_id: str, label: str, **attrs: Any) -> None:
+        existing = nodes_by_id.get(node_id)
+        if existing is None:
+            payload = {
+                "id": node_id,
+                "label": label,
+                "source_file": source_file,
+                "icp_weight": attrs.pop("icp_weight", 0.5),
+            }
+            payload.update({k: v for k, v in attrs.items() if v not in (None, "")})
+            nodes_by_id[node_id] = payload
+            return
+        existing["evidence_count"] = int(existing.get("evidence_count", 1)) + 1
+        for key, value in attrs.items():
+            if value not in (None, "") and key != "icp_weight":
+                existing.setdefault(key, value)
+
+    def _add_edge(source: str, target: str, relation: str, *, source_location: str) -> None:
+        edges.append(
+            {
+                "source": source,
+                "target": target,
+                "relation": relation,
+                "confidence": "EXTRACTED",
+                "source_file": source_file,
+                "source_location": source_location,
+                "weight": 1.0,
+            }
+        )
+
+    survey_node = _make_source_node(path, source_kind="survey")
+    nodes_by_id[survey_node["id"]] = survey_node
+
+    for idx, response in enumerate(responses):
+        location = f"response[{idx}]"
+        response_node = _make_source_node(path, source_kind="survey_response", source_location=location)
+        response_node["id"] = _make_id("survey_response", path.parent.name, path.stem, str(idx))
+        response_node["label"] = f"{path.stem} response {idx + 1}"
+        nodes_by_id[response_node["id"]] = response_node
+        _add_edge(response_node["id"], survey_node["id"], "reported_in", source_location=location)
+
+        company_name = ""
+        for key in ("company", "account", "org"):
+            if isinstance(response.get(key), str) and response[key].strip():
+                company_name = response[key].strip()
+                break
+
+        company_id: str | None = None
+        if company_name:
+            company_id = _make_id("company", company_name)
+            _upsert_node(
+                company_id,
+                company_name,
+                node_type="Company",
+                icp_weight=0.6,
+                evidence_count=1,
+            )
+            _add_edge(company_id, response_node["id"], "reported_in", source_location=location)
+
+        for key in ("nps", "nps_score", "satisfaction", "score", "rating"):
+            value = response.get(key)
+            if value in (None, ""):
+                continue
+            signal_label = f"{key.upper()} {value}"
+            signal_id = _make_id("buying_signal", path.stem, str(idx), signal_label)
+            _upsert_node(
+                signal_id,
+                signal_label,
+                node_type="BuyingSignal",
+                icp_weight=_survey_or_document_node_weight("BuyingSignal"),
+                evidence_count=1,
+            )
+            _add_edge(signal_id, company_id or response_node["id"], "influences_buy", source_location=location)
+            _add_edge(signal_id, response_node["id"], "reported_in", source_location=location)
+
+        feedback = ""
+        for key in ("feedback", "response", "comment", "notes"):
+            if isinstance(response.get(key), str) and response[key].strip():
+                feedback = response[key].strip()
+                break
+
+        for node_type, label, relation in _extract_text_signals(feedback):
+            entity_id = _make_id(node_type.lower(), label)
+            _upsert_node(
+                entity_id,
+                label,
+                node_type=node_type,
+                icp_weight=_survey_or_document_node_weight(node_type),
+                evidence_count=1,
+            )
+            if company_id:
+                if node_type in {"Trigger", "Objection"}:
+                    _add_edge(entity_id, company_id, relation, source_location=location)
+                else:
+                    _add_edge(company_id, entity_id, relation, source_location=location)
+            _add_edge(entity_id, response_node["id"], "reported_in", source_location=location)
+
+    return {
+        "nodes": list(nodes_by_id.values()),
+        "edges": edges,
+        "input_tokens": 0,
+        "output_tokens": 0,
+    }
+
+
+def parse_customer_text(path: Path) -> dict:
+    """Extract conservative ICP signals from transcripts and customer documents."""
+    source_file = str(path)
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except Exception as exc:
+        return {"nodes": [], "edges": [], "input_tokens": 0, "output_tokens": 0, "error": str(exc)}
+
+    if not text.strip():
+        return {"nodes": [], "edges": [], "input_tokens": 0, "output_tokens": 0}
+
+    detected_type = classify_file(path)
+    source_kind = "transcript" if detected_type == FileType.TRANSCRIPT else "document"
+    nodes_by_id: dict[str, dict] = {}
+    edges: list[dict] = []
+
+    def _upsert_node(node_id: str, label: str, **attrs: Any) -> None:
+        existing = nodes_by_id.get(node_id)
+        if existing is None:
+            payload = {
+                "id": node_id,
+                "label": label,
+                "source_file": source_file,
+                "icp_weight": attrs.pop("icp_weight", 0.5),
+            }
+            payload.update({k: v for k, v in attrs.items() if v not in (None, "")})
+            nodes_by_id[node_id] = payload
+            return
+        existing["evidence_count"] = int(existing.get("evidence_count", 1)) + 1
+        for key, value in attrs.items():
+            if value not in (None, "") and key != "icp_weight":
+                existing.setdefault(key, value)
+
+    def _add_edge(source: str, target: str, relation: str, *, source_location: str) -> None:
+        edges.append(
+            {
+                "source": source,
+                "target": target,
+                "relation": relation,
+                "confidence": "EXTRACTED",
+                "source_file": source_file,
+                "source_location": source_location,
+                "weight": 1.0,
+            }
+        )
+
+    source_node = _make_source_node(path, source_kind=source_kind)
+    nodes_by_id[source_node["id"]] = source_node
+
+    company_name: str | None = None
+    for raw_line in text.splitlines():
+        maybe_company = _extract_company_name_from_text(raw_line)
+        if maybe_company:
+            company_name = maybe_company
+            break
+
+    company_id: str | None = None
+    if company_name:
+        company_id = _make_id("company", company_name)
+        _upsert_node(company_id, company_name, node_type="Company", icp_weight=0.6, evidence_count=1)
+        _add_edge(company_id, source_node["id"], "reported_in", source_location="L1")
+
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        cleaned = _clean_customer_line(raw_line)
+        if not cleaned:
+            continue
+        for node_type, label, relation in _extract_text_signals(cleaned):
+            entity_id = _make_id(node_type.lower(), label)
+            _upsert_node(
+                entity_id,
+                label,
+                node_type=node_type,
+                icp_weight=_survey_or_document_node_weight(node_type),
+                evidence_count=1,
+            )
+            if company_id:
+                if node_type in {"Trigger", "Objection"}:
+                    _add_edge(entity_id, company_id, relation, source_location=f"L{line_no}")
+                else:
+                    _add_edge(company_id, entity_id, relation, source_location=f"L{line_no}")
+            _add_edge(entity_id, source_node["id"], "reported_in", source_location=f"L{line_no}")
+
+    return {
+        "nodes": list(nodes_by_id.values()),
+        "edges": edges,
+        "input_tokens": 0,
+        "output_tokens": 0,
+    }
+
+
 # ── LanguageConfig dataclass ─────────────────────────────────────────────────
 
 @dataclass
@@ -3370,6 +3761,10 @@ def extract(paths: list[Path], cache_root: Path | None = None) -> dict:
 
     _DISPATCH: dict[str, Any] = {
         ".csv": parse_crm_csv,
+        ".json": parse_survey_json,
+        ".md": parse_customer_text,
+        ".rst": parse_customer_text,
+        ".txt": parse_customer_text,
         ".py": extract_python,
         ".js": extract_js,
         ".jsx": extract_js,
@@ -3422,6 +3817,16 @@ def extract(paths: list[Path], cache_root: Path | None = None) -> dict:
         if path.suffix == ".csv":
             detected_type = classify_file(path)
             if detected_type not in {FileType.CRM_EXPORT, FileType.SURVEY}:
+                continue
+        if path.suffix == ".json":
+            detected_type = classify_file(path)
+            if detected_type != FileType.SURVEY:
+                continue
+        if path.suffix in {".md", ".rst", ".txt"}:
+            detected_type = classify_file(path)
+            if detected_type == FileType.DOCUMENT and not _looks_like_customer_text_document(path):
+                continue
+            if detected_type not in {FileType.TRANSCRIPT, FileType.DOCUMENT}:
                 continue
         cached = load_cached(path, cache_root or root)
         if cached is not None:
@@ -3498,7 +3903,7 @@ def collect_files(target: Path, *, follow_symlinks: bool = False, root: Path | N
         ".java", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp",
         ".rb", ".cs", ".kt", ".kts", ".scala", ".php", ".swift",
         ".lua", ".toc", ".zig", ".ps1",
-        ".m", ".mm", ".csv",
+        ".m", ".mm", ".csv", ".json", ".md", ".rst", ".txt",
     }
     from icpgraph.detect import _load_icpgraphignore, _is_ignored
     ignore_root = root if root is not None else target
@@ -3514,6 +3919,16 @@ def collect_files(target: Path, *, follow_symlinks: bool = False, root: Path | N
                 p for p in target.rglob(f"*{ext}")
                 if not any(part.startswith(".") for part in p.parts)
                 and not _ignored(p)
+                and (
+                    ext not in {".json", ".md", ".rst", ".txt"}
+                    or (
+                        classify_file(p) in {FileType.SURVEY, FileType.TRANSCRIPT}
+                        or (
+                            classify_file(p) == FileType.DOCUMENT
+                            and _looks_like_customer_text_document(p)
+                        )
+                    )
+                )
             )
         return sorted(results)
     # Walk with symlink following + cycle detection
@@ -3531,7 +3946,21 @@ def collect_files(target: Path, *, follow_symlinks: bool = False, root: Path | N
             continue
         for fname in filenames:
             p = dp / fname
-            if p.suffix in _EXTENSIONS and not fname.startswith(".") and not _ignored(p):
+            if (
+                p.suffix in _EXTENSIONS
+                and not fname.startswith(".")
+                and not _ignored(p)
+                and (
+                    p.suffix not in {".json", ".md", ".rst", ".txt"}
+                    or (
+                        classify_file(p) in {FileType.SURVEY, FileType.TRANSCRIPT}
+                        or (
+                            classify_file(p) == FileType.DOCUMENT
+                            and _looks_like_customer_text_document(p)
+                        )
+                    )
+                )
+            ):
                 results.append(p)
     return sorted(results)
 

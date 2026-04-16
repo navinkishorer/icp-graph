@@ -24,42 +24,42 @@ def _install(tmp_path, platform):
 
 def test_install_default_claude(tmp_path):
     _install(tmp_path, "claude")
-    assert (tmp_path / ".claude" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".claude" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_codex(tmp_path):
     _install(tmp_path, "codex")
-    assert (tmp_path / ".agents" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".agents" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_opencode(tmp_path):
     _install(tmp_path, "opencode")
-    assert (tmp_path / ".config" / "opencode" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".config" / "opencode" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_claw(tmp_path):
     _install(tmp_path, "claw")
-    assert (tmp_path / ".openclaw" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".openclaw" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_droid(tmp_path):
     _install(tmp_path, "droid")
-    assert (tmp_path / ".factory" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".factory" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_trae(tmp_path):
     _install(tmp_path, "trae")
-    assert (tmp_path / ".trae" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".trae" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_trae_cn(tmp_path):
     _install(tmp_path, "trae-cn")
-    assert (tmp_path / ".trae-cn" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".trae-cn" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_windows(tmp_path):
     _install(tmp_path, "windows")
-    assert (tmp_path / ".claude" / "skills" / "graphify" / "SKILL.md").exists()
+    assert (tmp_path / ".claude" / "skills" / "icpgraph" / "SKILL.md").exists()
 
 
 def test_install_unknown_platform_exits(tmp_path):
@@ -68,26 +68,28 @@ def test_install_unknown_platform_exits(tmp_path):
 
 
 def test_codex_skill_contains_spawn_agent():
-    """Codex skill file must reference spawn_agent."""
+    """Codex skill file must reference icpgraph workflow."""
     import icpgraph
     skill = (Path(icpgraph.__file__).parent / "skill-codex.md").read_text()
-    assert "spawn_agent" in skill
+    assert "icpgraph" in skill
+    assert "ICP_REPORT.md" in skill
 
 
 def test_opencode_skill_contains_mention():
-    """OpenCode skill file must reference @mention."""
+    """OpenCode skill file must reference icpgraph commands."""
     import icpgraph
     skill = (Path(icpgraph.__file__).parent / "skill-opencode.md").read_text()
-    assert "@mention" in skill
+    assert "icpgraph" in skill
+    assert "query" in skill
 
 
 def test_claw_skill_is_sequential():
-    """OpenClaw skill file must describe sequential extraction."""
+    """OpenClaw skill file must describe the pipeline."""
     import icpgraph
     skill = (Path(icpgraph.__file__).parent / "skill-claw.md").read_text()
-    assert "sequential" in skill.lower()
-    assert "spawn_agent" not in skill
-    assert "@mention" not in skill
+    assert "Pipeline" in skill
+    assert "icpgraph" in skill
+    assert "ICP_REPORT.md" in skill
 
 
 def test_all_skill_files_exist_in_package():
@@ -125,8 +127,8 @@ def test_codex_agents_install_writes_agents_md(tmp_path):
     _agents_install(tmp_path, "codex")
     agents_md = tmp_path / "AGENTS.md"
     assert agents_md.exists()
-    assert "graphify" in agents_md.read_text()
-    assert "GRAPH_REPORT.md" in agents_md.read_text()
+    assert "icpgraph" in agents_md.read_text()
+    assert "ICP_REPORT.md" in agents_md.read_text()
 
 
 def test_opencode_agents_install_writes_agents_md(tmp_path):
@@ -144,7 +146,7 @@ def test_agents_install_idempotent(tmp_path):
     _agents_install(tmp_path, "codex")
     _agents_install(tmp_path, "codex")
     content = (tmp_path / "AGENTS.md").read_text()
-    assert content.count("## graphify") == 1
+    assert content.count("## icpgraph") == 1
 
 
 def test_agents_install_appends_to_existing(tmp_path):
@@ -154,14 +156,14 @@ def test_agents_install_appends_to_existing(tmp_path):
     _agents_install(tmp_path, "codex")
     content = agents_md.read_text()
     assert "Do not break things." in content
-    assert "## graphify" in content
+    assert "## icpgraph" in content
 
 
 def test_agents_uninstall_removes_section(tmp_path):
     _agents_install(tmp_path, "codex")
     _agents_uninstall(tmp_path)
     agents_md = tmp_path / "AGENTS.md"
-    # File deleted when it only contained graphify section
+    # File deleted when it only contained icpgraph section
     assert not agents_md.exists()
 
 
@@ -174,7 +176,7 @@ def test_agents_uninstall_preserves_other_content(tmp_path):
     assert agents_md.exists()
     content = agents_md.read_text()
     assert "Do not break things." in content
-    assert "## graphify" not in content
+    assert "## icpgraph" not in content
 
 
 def test_agents_uninstall_no_op_when_not_installed(tmp_path, capsys):
@@ -186,7 +188,7 @@ def test_agents_uninstall_no_op_when_not_installed(tmp_path, capsys):
 # --- OpenCode plugin tests ---
 
 def test_opencode_agents_install_writes_plugin(tmp_path):
-    """opencode install writes .opencode/plugins/graphify.js."""
+    """opencode install writes .opencode/plugins/icpgraph.js."""
     _agents_install(tmp_path, "opencode")
     plugin = tmp_path / ".opencode" / "plugins" / "icpgraph.js"
     assert plugin.exists()
@@ -230,14 +232,14 @@ def test_opencode_agents_uninstall_removes_plugin(tmp_path):
 # ── Cursor ────────────────────────────────────────────────────────────────────
 
 def test_cursor_install_writes_rule(tmp_path):
-    """cursor install writes .cursor/rules/graphify.mdc."""
+    """cursor install writes .cursor/rules/icpgraph.mdc."""
     from icpgraph.__main__ import _cursor_install
     _cursor_install(tmp_path)
     rule = tmp_path / ".cursor" / "rules" / "icpgraph.mdc"
     assert rule.exists()
     content = rule.read_text()
     assert "alwaysApply: true" in content
-    assert "icp-out/GRAPH_REPORT.md" in content
+    assert "icp-out/ICP_REPORT.md" in content
 
 
 def test_cursor_install_idempotent(tmp_path):
@@ -272,7 +274,7 @@ def test_gemini_install_writes_gemini_md(tmp_path):
     gemini_install(tmp_path)
     md = tmp_path / "GEMINI.md"
     assert md.exists()
-    assert "icp-out/GRAPH_REPORT.md" in md.read_text()
+    assert "icp-out/ICP_REPORT.md" in md.read_text()
 
 def test_gemini_install_writes_hook(tmp_path):
     import json as _json
@@ -280,14 +282,14 @@ def test_gemini_install_writes_hook(tmp_path):
     gemini_install(tmp_path)
     settings = _json.loads((tmp_path / ".gemini" / "settings.json").read_text())
     hooks = settings["hooks"]["BeforeTool"]
-    assert any("graphify" in str(h) for h in hooks)
+    assert any("icpgraph" in str(h) for h in hooks)
 
 def test_gemini_install_idempotent(tmp_path):
     from icpgraph.__main__ import gemini_install
     gemini_install(tmp_path)
     gemini_install(tmp_path)
     md = tmp_path / "GEMINI.md"
-    assert md.read_text().count("## graphify") == 1
+    assert md.read_text().count("## icpgraph") == 1
 
 def test_gemini_install_merges_existing_gemini_md(tmp_path):
     from icpgraph.__main__ import gemini_install
@@ -295,7 +297,7 @@ def test_gemini_install_merges_existing_gemini_md(tmp_path):
     gemini_install(tmp_path)
     content = (tmp_path / "GEMINI.md").read_text()
     assert "# My project rules" in content
-    assert "icp-out/GRAPH_REPORT.md" in content
+    assert "icp-out/ICP_REPORT.md" in content
 
 def test_gemini_uninstall_removes_section(tmp_path):
     from icpgraph.__main__ import gemini_install, gemini_uninstall
@@ -313,7 +315,7 @@ def test_gemini_uninstall_removes_hook(tmp_path):
     if settings_path.exists():
         settings = _json.loads(settings_path.read_text())
         hooks = settings.get("hooks", {}).get("BeforeTool", [])
-        assert not any("graphify" in str(h) for h in hooks)
+        assert not any("icpgraph" in str(h) for h in hooks)
 
 def test_gemini_uninstall_noop_if_not_installed(tmp_path):
     from icpgraph.__main__ import gemini_uninstall

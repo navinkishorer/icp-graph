@@ -1,4 +1,4 @@
-"""Tests for hyperedge support in graphify."""
+"""Tests for hyperedge support in icpgraph."""
 from __future__ import annotations
 import json
 import tempfile

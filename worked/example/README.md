@@ -2,7 +2,7 @@
 
 A small document pipeline — parser, validator, processor, storage, API — with architecture notes and research notes. Seven files, two languages, clear call relationships between modules.
 
-Run graphify on it and you get a knowledge graph showing how the modules connect, which functions call which, and how the architecture notes relate to the code.
+Run icpgraph on it and you get a knowledge graph showing how the modules connect, which functions call which, and how the architecture notes relate to the code.
 
 ## Input files
 
@@ -19,22 +19,33 @@ raw/
 
 ## How to run
 
+Build a graph from the bundled raw corpus:
+
 ```bash
-pip install graphifyy
+python - <<'PY'
+from pathlib import Path
+from icpgraph.extract import collect_files, extract
+from icpgraph.build import build_from_json
+from icpgraph.export import to_json
 
-graphify install                        # Claude Code
-graphify install --platform codex       # Codex
-graphify install --platform opencode    # OpenCode
-graphify install --platform claw        # OpenClaw
+root = Path("worked/example/raw")
+paths = collect_files(root)
+result = extract(paths, cache_root=Path("."))
+graph = build_from_json(result, directed=True)
+Path("icp-out").mkdir(exist_ok=True)
+to_json(graph, {}, "worked/example/graph.json")
+PY
 ```
 
-Then open your AI coding assistant in this directory and type:
+Then inspect the result with the CLI:
 
-```
-/graphify ./raw
+```bash
+icpgraph explain "storage.py" --graph worked/example/graph.json
+icpgraph path "api.py" "storage.py" --graph worked/example/graph.json
+icpgraph benchmark worked/example/graph.json
 ```
 
-No PDF or image extraction — runs entirely on AST and markdown with no token cost for semantic extraction.
+No PDF or image extraction is required for this example.
 
 ## What to expect
 
@@ -53,4 +64,4 @@ Ask questions from your AI coding assistant:
 - "which module has the most connections?"
 - "what does the architecture doc say about the storage design?"
 
-The graph lives in `graphify-out/` and persists across sessions.
+The graph artifact for this example lives in `worked/example/graph.json`.

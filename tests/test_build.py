@@ -21,12 +21,16 @@ def test_nodes_have_label():
 
 def test_edges_have_confidence():
     G = build_from_json(load_extraction())
-    data = G.edges["n_attention", "n_concept_attn"]
+    # Access MultiGraph edges via G[u][v] which returns dict of edges
+    edge_dict = G["n_attention"]["n_concept_attn"]
+    data = next(iter(edge_dict.values()))
     assert data["confidence"] == "INFERRED"
 
 def test_ambiguous_edge_preserved():
     G = build_from_json(load_extraction())
-    data = G.edges["n_layernorm", "n_concept_attn"]
+    # Access MultiGraph edges via G[u][v] which returns dict of edges
+    edge_dict = G["n_layernorm"]["n_concept_attn"]
+    data = next(iter(edge_dict.values()))
     assert data["confidence"] == "AMBIGUOUS"
 
 def test_build_merges_multiple_extractions():

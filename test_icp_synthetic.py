@@ -147,9 +147,7 @@ def test_scoring():
     }
 
     errors = validate.validate_extraction(extraction)
-    if errors:
-        print(f"❌ Validation errors: {errors}")
-        return False
+    assert not errors, f"Validation errors: {errors}"
     print("✓ Extraction JSON validates against schema\n")
 
     # Score all companies
@@ -207,9 +205,8 @@ def test_scoring():
     print("\n" + "=" * 60)
     print("✓ SYNTHETIC TEST PASSED")
     print("=" * 60)
-    return True
 
 
 if __name__ == "__main__":
-    success = test_scoring()
-    sys.exit(0 if success else 1)
+    test_scoring()
+    sys.exit(0)

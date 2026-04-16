@@ -20,9 +20,9 @@ def test_install_contains_expected_rules(tmp_path):
     """Written section includes the three rules."""
     claude_install(tmp_path)
     content = (tmp_path / "CLAUDE.md").read_text()
-    assert "GRAPH_REPORT.md" in content
+    assert "ICP_REPORT.md" in content
     assert "wiki/index.md" in content
-    assert "graphify update" in content
+    assert "icpgraph update" in content
 
 
 def test_install_appends_to_existing_claude_md(tmp_path):
@@ -59,7 +59,7 @@ def test_install_idempotent_message(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 def test_uninstall_removes_section(tmp_path):
-    """Removes the graphify section after it was installed."""
+    """Removes the icpgraph section after it was installed."""
     claude_install(tmp_path)
     claude_uninstall(tmp_path)
     target = tmp_path / "CLAUDE.md"
@@ -69,7 +69,7 @@ def test_uninstall_removes_section(tmp_path):
 
 
 def test_uninstall_preserves_other_content(tmp_path):
-    """Uninstall keeps pre-existing content outside the graphify section."""
+    """Uninstall keeps pre-existing content outside the icpgraph section."""
     target = tmp_path / "CLAUDE.md"
     target.write_text("# My Project\n\nSome rules.\n")
     claude_install(tmp_path)
@@ -82,7 +82,7 @@ def test_uninstall_preserves_other_content(tmp_path):
 
 
 def test_uninstall_no_op_when_not_installed(tmp_path, capsys):
-    """Uninstall on a CLAUDE.md without graphify section prints a message and exits cleanly."""
+    """Uninstall on a CLAUDE.md without icpgraph section prints a message and exits cleanly."""
     target = tmp_path / "CLAUDE.md"
     target.write_text("# Other stuff\n")
     claude_uninstall(tmp_path)

@@ -72,3 +72,62 @@ def test_parse_crm_csv_stores_deal_value_on_company(tmp_path):
     acme_node = next((n for n in result["nodes"] if n.get("label") == "Acme"), None)
     assert acme_node is not None
     assert acme_node.get("deal_value") == 100000.0
+
+
+def test_extract_routes_survey_json_into_buying_signals(tmp_path):
+    path = tmp_path / "survey.json"
+    path.write_text(
+        '{"responses":[{"company":"Acme","nps":9,"feedback":"Audit trails and Snowflake sync were excellent."}]}'
+    )
+    result = extract([path], cache_root=tmp_path)
+    node_types = {node.get("node_type") for node in result["nodes"] if node.get("node_type")}
+    relations = {edge.get("relation") for edge in result["edges"]}
+    assert "Company" in node_types
+    assert "BuyingSignal" in node_types
+    assert "Feature" in node_types
+    assert "influences_buy" in relations
+
+
+def test_extract_routes_transcript_text_into_icp_entities(tmp_path):
+    path = tmp_path / "call.txt"
+    path.write_text(
+        "Customer: Legacy ETL jobs fail during month-end close.\n"
+        "Prospect: Budget planning is next week.\n"
+        "Customer: Role-based access and audit trails are non-negotiable.\n"
+    )
+    result = extract([path], cache_root=tmp_path)
+    node_types = {node.get("node_type") for node in result["nodes"] if node.get("node_type")}
+    relations = {edge.get("relation") for edge in result["edges"]}
+    assert "PainPoint" in node_types
+    assert "Feature" in node_types
+    assert "Trigger" in node_types
+    assert "reported_in" in relations
+
+
+def test_extract_routes_customer_document_into_company_specific_signals(tmp_path):
+    path = tmp_path / "security_notes.md"
+    path.write_text(
+        "# Security Notes\n"
+        "- Prospect: BlueRiver Insurance\n"
+        "- Required standards: GDPR and SOC2\n"
+        "- Blocking concern: audit evidence collection is too manual\n"
+        "- Desired capability: fine-grained access control\n"
+    )
+    result = extract([path], cache_root=tmp_path)
+    node_types = {node.get("node_type") for node in result["nodes"] if node.get("node_type")}
+    labels = {node.get("label") for node in result["nodes"]}
+    assert "Company" in node_types
+    assert "RegulatoryRequirement" in node_types
+    assert "PainPoint" in node_types
+    assert "Feature" in node_types
+    assert "BlueRiver Insurance" in labels
+
+
+def test_transcript_speaker_label_does_not_become_company(tmp_path):
+    path = tmp_path / "call.txt"
+    path.write_text(
+        "Prospect: The CTO mentioned that role-based access and audit trails are non-negotiable.\n"
+    )
+    result = extract([path], cache_root=tmp_path)
+    company_labels = {node.get("label") for node in result["nodes"] if node.get("node_type") == "Company"}
+    assert "The CTO mentioned that role-based access and audit trails are non-negotiable" not in company_labels

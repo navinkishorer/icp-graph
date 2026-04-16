@@ -229,7 +229,8 @@ def gemini_install(project_dir: Path | None = None) -> None:
     """Copy skill file to ~/.gemini/skills/icpgraph/, write GEMINI.md section, and install BeforeTool hook."""
     # Copy skill file to ~/.gemini/skills/icpgraph/SKILL.md
     skill_src = Path(__file__).parent / "skill.md"
-    skill_dst = Path.home() / ".gemini" / "skills" / "icpgraph" / "SKILL.md"
+    skill_root = (project_dir or Path.home()) / ".gemini" / "skills" / "icpgraph"
+    skill_dst = skill_root / "SKILL.md"
     skill_dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(skill_src, skill_dst)
     (skill_dst.parent / ".icpgraph_version").write_text(__version__, encoding="utf-8")
@@ -288,7 +289,7 @@ def _uninstall_gemini_hook(project_dir: Path) -> None:
 def gemini_uninstall(project_dir: Path | None = None) -> None:
     """Remove the icpgraph section from GEMINI.md, uninstall hook, and remove skill file."""
     # Remove skill file
-    skill_dst = Path.home() / ".gemini" / "skills" / "icpgraph" / "SKILL.md"
+    skill_dst = (project_dir or Path.home()) / ".gemini" / "skills" / "icpgraph" / "SKILL.md"
     if skill_dst.exists():
         skill_dst.unlink()
         print(f"  skill removed    ->  {skill_dst}")

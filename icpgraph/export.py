@@ -654,7 +654,12 @@ def to_obsidian(
         if neighbors:
             lines.append("## Connections")
             for neighbor in sorted(neighbors, key=lambda n: G.nodes[n].get("label", n)):
-                edge_data = G.edges[node_id, neighbor]
+                # Handle both Graph and MultiGraph edge access
+                if isinstance(G, (nx.MultiGraph, nx.MultiDiGraph)):
+                    # For MultiGraph/MultiDiGraph, get first edge (they may have multiple)
+                    edge_data = next(iter(G[node_id][neighbor].values())) if G[node_id][neighbor] else {}
+                else:
+                    edge_data = G.edges[node_id, neighbor]
                 neighbor_label = node_filename[neighbor]
                 relation = edge_data.get("relation", "")
                 confidence = edge_data.get("confidence", "EXTRACTED")
