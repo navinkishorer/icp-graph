@@ -150,26 +150,6 @@ The public CLI currently supports:
 - customer-style notes in `.md`, `.rst`, and `.txt`
 - PDFs, Office documents, and optional richer ingestion paths through helper modules
 
-### Code
-
-- Python
-- JavaScript / TypeScript
-- Go
-- Rust
-- Java
-- C / C++
-- Ruby
-- PHP
-- Kotlin
-- Scala
-- Swift
-- Lua
-- Zig
-- PowerShell
-- Elixir
-- Objective-C
-- Julia
-- Verilog
 
 ## Example output artifacts
 
